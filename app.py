@@ -10,6 +10,7 @@ from html import escape
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from time import monotonic, sleep
 from dataclasses import dataclass, asdict
 from typing import List, Dict
 from enum import Enum
@@ -1187,7 +1188,7 @@ def render_analysis_status(slot, result: dict, wall_material: str, report_pdf: b
             f"""
             <div class="analysis-result" data-risk="{tint}">
               <div role="status">
-                <div class="analysis-state">Analysis complete</div>
+                <div class="analysis-state"><span class="status-check" aria-hidden="true">✓</span> Analysis complete</div>
                 <span class="result-label">Suggested type</span>
                 <strong>{escape(crack["name"])}</strong>
                 <span class="result-label">Severity · <span class="severity-pill">{escape(crack["severity"].value)}</span></span>
@@ -1196,6 +1197,7 @@ def render_analysis_status(slot, result: dict, wall_material: str, report_pdf: b
                 <meter class="confidence-meter" min="0" max="1" value="{classification["primary_confidence"]}" aria-label="Classification confidence"></meter>
                 <p>{escape(message)}</p>
               </div>
+              <div class="report-ready">Inspection report ready</div>
             </div>
             """
         )
@@ -1243,7 +1245,8 @@ def render_workspace() -> None:
         with st.container(border=True, key="inspection-result"):
             st.subheader("3. Review findings", anchor=False)
             status = st.empty()
-            analyze = st.button(
+            action = st.empty()
+            analyze = action.button(
                 "Analyze crack", type="primary", width="stretch", disabled=photo is None
             )
 
@@ -1256,16 +1259,23 @@ def render_workspace() -> None:
         saved = None
 
     if analyze and photo is not None:
-        status.markdown(
-            '<div class="analysis-running scan-active" role="status">'
-            '<span class="activity-dot" aria-hidden="true"></span>'
-            'Analyzing the crack pattern…</div>',
-            unsafe_allow_html=True,
+        action.button("Analysis in progress", key="analysis_running", width="stretch", disabled=True)
+        status.html(
+            """
+            <div class="analysis-running scan-active" role="status">
+              <div class="activity-title"><span class="activity-dot" aria-hidden="true"></span>Scanning photo</div>
+              <p>Analyzing the visible crack pattern…</p>
+              <div class="activity-track" aria-hidden="true"><i></i></div>
+            </div>
+            """
         )
     elif saved:
         render_analysis_status(status, saved[1], wall_material)
     elif photo is not None:
-        status.caption("Photo ready. Select Analyze crack to run the screening.")
+        status.html(
+            '<div class="photo-ready" role="status">'
+            '<strong>Photo ready</strong><span>Select Analyze crack to start the inspection.</span></div>'
+        )
     else:
         status.caption("Add a photo to review the suggested crack type, severity, and next steps.")
 
@@ -1273,13 +1283,32 @@ def render_workspace() -> None:
         render_photo_panel(photo, filename=image_file.name if photo is not None else "")
 
     if analyze and photo is not None:
+        started = monotonic()
+        scan_seconds = 2.7
+        reveal_seconds = 6.0
         try:
             result = analyze_photo(photo)
         except (OSError, ValueError):
             result = {"success": False, "error": "Try a different JPG or PNG file."}
         if result.get("success"):
+            sleep(max(0, scan_seconds - (monotonic() - started)))
+            action.button("Preparing report", key="analysis_preparing", width="stretch", disabled=True)
+            status.html(
+                """
+                <div class="analysis-running preparing-results" role="status">
+                  <div class="activity-title"><span class="activity-dot" aria-hidden="true"></span>Preparing inspection report</div>
+                  <p>Organizing findings and recommended next steps…</p>
+                  <div class="activity-track" aria-hidden="true"><i></i></div>
+                </div>
+                """
+            )
             display_photo = photo.convert("RGB")
             display_photo.thumbnail((1600, 1600))
+            crack_type = result["classification"]["primary_type"]
+            crack = CRACK_KNOWLEDGE_BASE.get(crack_type, CRACK_KNOWLEDGE_BASE["hairline_shrinkage"])
+            report_pdf = build_inspection_pdf(display_photo, wall_material, result, crack)
+            sleep(max(0, reveal_seconds - (monotonic() - started)))
+            st.session_state["inspection_pdf"] = report_pdf
             st.session_state["completed_inspection"] = (
                 display_photo, photo.size, image_file.name, wall_material, result
             )

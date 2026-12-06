@@ -149,16 +149,49 @@
 }
 .st-key-photo-frame { isolation: isolate; position: relative; width: 100%; }
 [data-testid="stMainBlockContainer"]:has(.scan-active) .st-key-photo-frame::after {
-    content: ""; position: absolute; z-index: 2; top: 0; left: 1px; right: 1px; height: 3px;
-    background: #ffb48b; box-shadow: 0 0 14px 4px #ff793e; pointer-events: none;
-    animation: scan-wall 1.65s ease-in-out infinite alternate;
+    content: ""; position: absolute; z-index: 2; left: 1px; right: 1px; top: 0; height: 2px;
+    background: #fff2d9; box-shadow: 0 0 8px 3px #ff9f68, 0 -12px 22px 5px #ff793e66;
+    pointer-events: none; animation: scan-wall 2.55s linear both;
 }
-@keyframes scan-wall { from { transform: translateY(13px); } to { transform: translateY(261px); } }
-
-.analysis-running { display: flex; align-items: center; gap: .5rem; color: #ffdcc8; padding: .4rem 0; }
-.activity-dot { width: .65rem; aspect-ratio: 1; border-radius: 50%; background: #ffae83; animation: scan-pulse 1s ease-in-out infinite alternate; }
-@keyframes scan-pulse { to { opacity: .45; box-shadow: 0 0 0 5px #ff793e55; } }
-.analysis-result { --result-tint: #82c5a8; color: var(--cream); }
+@keyframes scan-wall {
+    0% { transform: translateY(10px); opacity: 0; }
+    12%, 88% { opacity: 1; }
+    100% { transform: translateY(265px); opacity: 0; }
+}
+.photo-ready, .analysis-running {
+    padding: .72rem .8rem; border: 1px solid #8b6650; border-radius: .65rem;
+    background: #51362955; color: #f5ddca;
+    animation: inspection-reveal 330ms ease-out both;
+}
+.photo-ready strong, .photo-ready span { display: block; }
+.photo-ready span, .analysis-running p { color: #e7cdb9; font-size: .82rem; }
+.analysis-running p { margin: .3rem 0 .6rem; }
+.activity-title { display: flex; align-items: center; gap: .55rem; font-weight: 700; }
+.activity-dot { width: .55rem; aspect-ratio: 1; border-radius: 50%; background: #ffaf82; animation: scan-pulse 1s ease-in-out infinite alternate; }
+@keyframes scan-pulse { to { opacity: .56; box-shadow: 0 0 0 4px #ff8d5360; } }
+.activity-track { height: 3px; border-radius: 999px; background: #795844aa; overflow: hidden; }
+.activity-track i { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, #c75a30, #ffc096); transform-origin: left; }
+.scan-active .activity-track i { animation: scan-progress 2.7s ease-out both; }
+.preparing-results .activity-track i { animation: prepare-progress 3.3s ease-out both; }
+@keyframes scan-progress { from { transform: scaleX(.05); } to { transform: scaleX(.45); } }
+@keyframes prepare-progress { from { transform: scaleX(.45); } to { transform: scaleX(1); } }
+@keyframes inspection-reveal {
+    from { opacity: .35; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.analysis-result { --result-tint: #82c5a8; color: var(--cream); animation: inspection-reveal 450ms ease-out both; }
+.status-check {
+    display: inline-grid; place-items: center; width: 1.05rem; aspect-ratio: 1;
+    margin-right: .2rem; border-radius: 50%; background: #285348; color: #d5f5e6;
+    font-size: .72rem;
+}
+.report-ready {
+    color: #f2cead; font-size: .8rem; margin-top: .55rem;
+    animation: inspection-reveal 380ms 160ms ease-out both;
+}
+.st-key-inspection-result:has(.report-ready) button[kind="primary"] {
+    animation: inspection-reveal 380ms 220ms ease-out both;
+}
 .analysis-result[data-risk="review"] { --result-tint: #edbd5d; }
 .analysis-result[data-risk="urgent"] { --result-tint: #f09880; }
 .analysis-state { color: var(--result-tint); font-size: .86rem; font-weight: 750; margin-bottom: .55rem; }
@@ -193,7 +226,10 @@
 @media (prefers-reduced-motion: reduce) {
     .button-link { transition: none; }
     [data-testid="stMainBlockContainer"]:has(.scan-active) .st-key-photo-frame::after { top: 137px; animation: none; }
-    .activity-dot { animation: none; }
+    :is(.photo-ready, .analysis-running, .activity-dot, .analysis-result, .report-ready),
+    .analysis-running .activity-track i,
+    .st-key-inspection-result:has(.report-ready) button[kind="primary"] { animation: none; }
+    .scan-active .activity-track i { transform: scaleX(.45); }
 }
 
 .st-key-analyzer-section [data-testid="stButtonGroup"] button {
